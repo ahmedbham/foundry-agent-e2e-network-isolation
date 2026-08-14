@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+.env.*
+
+# Azure Functions local development settings can contain secrets.
+azure-function-server/local.settings.json
