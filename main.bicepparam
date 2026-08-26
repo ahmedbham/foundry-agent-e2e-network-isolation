@@ -56,7 +56,7 @@ param existingMcpSubnetResourceId   = ''
 // Bring-your-own backing resources (optional)
 // Leave empty to create new ones in the deployment resource group.
 // -----------------------------------------------------------------------------
-param existingAiSearchResourceId = '/subscriptions/ff7334d0-eb34-46ca-88de-b9f88f7687c4/resourceGroups/rg-facets-opps-agent2/providers/Microsoft.Search/searchServices/facetsoppssearchwus3'
+param existingAiSearchResourceId = '/subscriptions/ff7334d0-eb34-46ca-88de-b9f88f7687c4/resourceGroups/rg-contoso-agent2/providers/Microsoft.Search/searchServices/facetsoppssearchwus3'
 param deployAiSearch = true         // AI Search referenced from westus3 (eastus2 lacked capacity)
 param existingAzureStorageAccountResourceId = ''
 param existingAzureCosmosDBAccountResourceId = ''

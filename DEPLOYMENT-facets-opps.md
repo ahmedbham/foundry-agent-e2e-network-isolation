@@ -1,4 +1,4 @@
-# Deployment Notes — facets-opps (Template 19: Private Network Agent + Tools)
+# Deployment Notes — contoso (Template 19: Private Network Agent + Tools)
 
 This documents **our actual deployment** of the Foundry sample *19-private-network-agent-tools*
 (Standard Agent, E2E network isolation, MCP tool behind the VNet). It records the parameter
@@ -9,7 +9,7 @@ choices, the deviations we had to make, and the exact steps to reproduce, valida
 | Item | Value |
 | --- | --- |
 | Subscription | `MCAPS-Hybrid-REQ-50886-2023-ahmedbham` (`ff7334d0-eb34-46ca-88de-b9f88f7687c4`) |
-| Resource group | `rg-facets-opps-agent2` |
+| Resource group | `rg-contoso-agent2` |
 | Primary region | `eastus2` |
 | Unique suffix | `efsb` |
 | Foundry account | `facetsoppsefsb` (publicNetworkAccess **Disabled**) |
@@ -44,7 +44,7 @@ resource. We created Search in **westus3** and pointed `existingAiSearchResource
 > **Constraint discovered:** the Standard Agent capability host is **all-or-nothing**. It
 > rejects a partial connection set with *"All connections must be provided, else omitted."*
 > So you cannot keep BYO Cosmos + Storage but drop the vector store — AI Search is effectively
-> mandatory for a BYO Standard Agent. `deployAiSearch=false` fails at the caphost; only viable
+> miandatory for a BYO Standard Agent. `deployAiSearch=false` fails at the caphost; only viable
 > path was an existing Search in a region with capacity.
 
 ### 2. Capability host created manually (connection long-poll hang)
@@ -95,7 +95,7 @@ MCP endpoint (private): `https://mcp-http-server.proudsky-f0f2f63f.westus3.azure
 ## Reproduce the MCP tool (behind VNet)
 
 ```bash
-RG=rg-facets-opps-agent2
+RG=rg-contoso-agent2
 
 # 1. Basic ACR + import prebuilt multi-auth MCP image
 az acr create -n mcpacrfacetsefsb -g $RG --sku Basic -l eastus2

@@ -12,11 +12,10 @@ languages:
 
 # Microsoft Foundry: Standard Agent Setup with E2E Network Isolation with Tools behind VNET
 
-> **NEW**
-> For support on deploying the right network isolation template, check out the [GitHub Copilot for Azure skill for private networking](https://github.com/microsoft/GitHub-Copilot-for-Azure/blob/main/plugin/skills/microsoft-foundry/resource/private-network/private-network.md) set-up!
+> **Manual deployment:** This README contains an end-to-end Azure CLI walkthrough. GitHub Copilot is not required. The commands are written for Bash and can be run from Azure Cloud Shell or a local Bash terminal with Azure CLI installed.
 
 > **IMPORTANT**
-> When testing all the Agent tools behind a VNET, please use the [TESTING-GUIDE.md](tests/TESTING-GUIDE.md) file in this repository to ensure your tools are set-up correctly. Currently supported Agent tools behind a VNET include: private MCP, OpenAPI, A2A, Azure Functions, AI Search, Fabric Data Agent. More tools behind a VNET support is coming soon! 
+> When testing all the Agent tools behind a VNET, please use the [TESTING-GUIDE.md](tests/TESTING-GUIDE.md) file in this repository to ensure your tools are set-up correctly. Currently supported Agent tools behind a VNET include: private MCP, OpenAPI, A2A, Azure Functions, AI Search, Fabric Data Agent. More tools behind a VNET support is coming soon!
 
 ---
 ## Overview
@@ -68,7 +67,9 @@ Use the table below to choose the right infrastructure template for your scenari
 
 ---
 
-## Deploy to Azure
+## Deployment options
+
+For a repeatable deployment that can be reviewed with `what-if`, follow [Manual deployment with Azure CLI](#manual-deployment-with-azure-cli). The portal option below is available when you prefer a guided form.
 
 [![Deploy To Azure](https://raw.githubusercontent.com/Azure/azure-quickstart-templates/master/1-CONTRIBUTION-GUIDE/images/deploytoazure.svg?sanitize=true)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fazure-ai-foundry%2Ffoundry-samples%2Frefs%2Fheads%2Fmain%2Finfrastructure%2Finfrastructure-setup-bicep%2F19-private-network-agent-tools%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fazure-ai-foundry%2Ffoundry-samples%2Frefs%2Fheads%2Fmain%2Finfrastructure%2Finfrastructure-setup-bicep%2F19-private-network-agent-tools%2FcreateUiDefinition.json)
 
@@ -129,7 +130,7 @@ Use the table below to choose the right infrastructure template for your scenari
 
 1. The delegated agent subnet must be exclusively used by a single Foundry account. It cannot be shared across accounts.
 2. The Foundry resource and the virtual network must be in the same Azure region. BYO resources (Storage, Cosmos DB, AI Search) may be in different regions.
-3. For the virtual network IP range, you may use any Private Class A, B or C IP range. Private Class A IP address ranges (10.x.x.x) are only supported in the following regions: **Australia East, Brazil South, Canada East, East US, East US 2, France Central, Germany West Central, Italy North, Japan East, South Africa North, South Central US, South India, Spain Central, Sweden Central, UAE North, UK South, West US, West US 3.** Use Class B (172.16.x.x) or C (192.168.x.x) ranges for other regions. You may not use any other IP range that overlaps to the list above or uses public IP ranges. 
+3. For the virtual network IP range, you may use any Private Class A, B or C IP range. Private Class A IP address ranges (10.x.x.x) are only supported in the following regions: **Australia East, Brazil South, Canada East, East US, East US 2, France Central, Germany West Central, Italy North, Japan East, South Africa North, South Central US, South India, Spain Central, Sweden Central, UAE North, UK South, West US, West US 3.** Use Class B (172.16.x.x) or C (192.168.x.x) ranges for other regions. You may not use any other IP range that overlaps to the list above or uses public IP ranges.
 4. There is no upgrade path from BYO VNet (this template) to Managed Virtual Network (template 18). A Foundry resource redeployment is required.
 5. All projects within the same Foundry account share model deployments. Per-project model isolation is not supported.
 6. Cosmos DB is deployed as single-region. Multi-region replication must be configured manually post-deployment.
@@ -224,13 +225,15 @@ Note: If not provided, the following resources will be created automatically for
 | `existingPeSubnetResourceId` | Full ARM ID of an existing PE subnet to reuse as-is | `''` (creates) | No |
 | `existingMcpSubnetResourceId` | Full ARM ID of an existing MCP subnet to reuse as-is | `''` (creates) | No |
 | `vnetAddressPrefix` | Address space for new VNet | `''` | No |
-| `existingAiSearchResourceId` | ARM Resource ID of existing AI Search | `''` (creates new) | No |
+| `existingAiSearchResourceId` | ARM Resource ID of existing AI Search. Use this when the deployment region has no Search capacity. | `''` (creates new) | No |
 | `existingAzureStorageAccountResourceId` | ARM Resource ID of existing Storage account | `''` (creates new) | No |
 | `existingAzureCosmosDBAccountResourceId` | ARM Resource ID of existing Cosmos DB | `''` (creates new) | No |
 | `existingFabricWorkspaceResourceId` | ARM Resource ID of existing Fabric workspace | `''` | No |
 | `existingDnsZones` | Map of `'<zoneFqdn>': { subscriptionId, resourceGroup }` — see [Use existing Private DNS zones](#5-use-existing-private-dns-zones-cross-rg--cross-subscription) | All `{ subscriptionId: '', resourceGroup: '' }` (creates new) | No |
 | `enableContainerRegistry` | When `true`, creates an Azure Container Registry (Premium SKU) with a private endpoint in the PE subnet, a `privatelink.azurecr.io` DNS zone, and an AcrPull role assignment for the project managed identity. | `true` | No |
 | `developerIpCidr` | Developer IP CIDR to allowlist for ACR push access (e.g., `203.0.113.0/26`). When set, enables public network access with a deny-all default + an IP allowlist rule so developers can push images. When empty, public access remains fully disabled. | `''` | No |
+
+> **Standard Agent connection requirement:** Keep `deployAiSearch = true` for the BYO Standard Agent setup documented here. A production deployment using this template rejected a partial Cosmos DB + Storage connection set with `All connections must be provided, else omitted`. If AI Search cannot be created in the primary region, create it in a region with capacity and set `existingAiSearchResourceId` instead of disabling Search.
 
 > **Naming change (May 2026):** `aiSearchResourceId`, `azureStorageAccountResourceId`, `azureCosmosDBAccountResourceId`, and `fabricWorkspaceResourceId` were renamed to `existingAiSearchResourceId`, `existingAzureStorageAccountResourceId`, `existingAzureCosmosDBAccountResourceId`, and `existingFabricWorkspaceResourceId` for consistency with the `existing*ResourceId` pattern used by VNet and subnet params. Update existing parameter files accordingly.
 
@@ -319,61 +322,346 @@ param existingDnsZones = {
 
 ---
 
-## Deploy the bicep template
+## Manual deployment with Azure CLI
 
-Choose your deployment method: Use the "Deploy to Azure" button from the provided README for a guided experience in Azure Portal
+The following procedure starts with an empty resource group, deploys the private Foundry account and project, verifies the result, and then deploys a private MCP server. It also includes the recovery paths that were required during a successful real-world deployment.
 
-**Option 1: Automatic deployment**
-Click the deploy to Azure button above to open the Azure portal and deploy the template directly.
-- Fill in the parameters as needed, including the existing VNet and subnets if applicable.
+Run all commands from the `19-private-network-agent-tools` directory. The examples use Bash in Azure Cloud Shell.
 
-
-**Option 2: Manually deploy the bicep template**
-- **Create a New (or Use Existing) Resource Group**
-
-   ```bash
-   az group create --name <new-rg-name> --location <your-rg-region>
-   ```
-- Deploy the main.bicep file
-  - Edit the main.bicepparams file to use an existing Virtual Network & subnets, Azure Cosmos DB, Azure Storage, and Azure AI Search.
-
-   ```bash
-      az deployment group create --resource-group <your-resource-group> --template-file main.bicep --parameters main.bicepparam
-   ```
-
-> **Note:** To access a private Foundry resource securely, use one of the following:
-> - A VM or jump box on the virtual network, optionally accessed through Azure Bastion
-> - Azure VPN Gateway
-> - Azure ExpressRoute
-
-If public network access is enabled, you can also access the Foundry resource directly from the internet for portal-based development.
-
-### Verify Deployment
+### Step 1: Sign in and select the subscription
 
 ```bash
-# Check deployment status
-az deployment group show \
-  --resource-group "rg-hybrid-agent-test" \
-  --name "main" \
-  --query "properties.provisioningState"
+az login
 
-# List private endpoints (should see AI Search, Storage, Cosmos DB)
-az network private-endpoint list \
-  --resource-group "rg-hybrid-agent-test" \
-  --output table
+export SUBSCRIPTION_ID="<subscription-guid>"
+export RESOURCE_GROUP="<new-resource-group-name>"
+export LOCATION="eastus2"
+export DEPLOYMENT_NAME="foundry-private-agent-tools"
+export PARAMETER_FILE="main.local.bicepparam"
+
+az account set --subscription "$SUBSCRIPTION_ID"
+az account show --query '{subscription:name, subscriptionId:id, tenantId:tenantId}' -o table
+```
+
+The deployment identity needs permission to create all resources and role assignments. Use **Owner**, or **Contributor** together with **Role Based Access Control Administrator**, at the target scope.
+
+### Step 2: Install tools and register resource providers
+
+```bash
+az version
+az bicep version
+az extension add --name containerapp --upgrade
+
+for provider in \
+  Microsoft.KeyVault \
+  Microsoft.CognitiveServices \
+  Microsoft.Storage \
+  Microsoft.DocumentDB \
+  Microsoft.Search \
+  Microsoft.Network \
+  Microsoft.App \
+  Microsoft.ContainerRegistry \
+  Microsoft.Insights \
+  Microsoft.OperationalInsights; do
+  az provider register --namespace "$provider"
+done
+
+az provider list \
+  --query "[?namespace=='Microsoft.CognitiveServices' || namespace=='Microsoft.Storage' || namespace=='Microsoft.DocumentDB' || namespace=='Microsoft.Search' || namespace=='Microsoft.Network' || namespace=='Microsoft.App'].{Provider:namespace,State:registrationState}" \
+  -o table
+```
+
+Do not continue until each provider in the table reports `Registered`.
+
+### Step 3: Create the resource group
+
+```bash
+az group create --name "$RESOURCE_GROUP" --location "$LOCATION"
+```
+
+The Foundry account and VNet must use the same region. Before choosing the region, confirm that it has quota for the selected model and capacity for Azure AI Search and a VNet-integrated Container Apps environment.
+
+### Step 4: Create a deployment parameter file
+
+Create a local copy so your environment values are not mixed with the checked-in example:
+
+```bash
+cp main.bicepparam "$PARAMETER_FILE"
+```
+
+Open `main.local.bicepparam` and review every value. At minimum, set:
+
+1. `location`, `aiServices`, `firstProjectName`, and `displayName`.
+2. The model name, version, SKU, and capacity available in your subscription.
+3. Non-overlapping VNet and subnet CIDRs. The agent subnet and MCP subnet must be delegated exclusively to `Microsoft.App/environments`.
+4. All `existing*ResourceId` values. Leave them empty to create resources, or replace them with IDs from your subscription.
+5. `existingDnsZones`. Referenced zones must already be linked to the deployment VNet.
+6. `enableContainerRegistry` and, when needed, `developerIpCidr`.
+
+> **Important:** The checked-in `main.bicepparam` records a previously tested environment and contains a concrete `existingAiSearchResourceId`. Replace that value with your own Search resource ID or set it to `''` to create a new Search service. Do not deploy with another subscription's resource ID.
+
+For a new VNet and new backing resources, the relevant values should resemble:
+
+```bicep
+param location = 'eastus2'
+param aiServices = '<globally-unique-prefix>'
+param firstProjectName = 'project'
+
+param vnetAddressPrefix = '192.168.0.0/16'
+param agentSubnetPrefix = '192.168.0.0/24'
+param peSubnetPrefix = '192.168.1.0/24'
+param mcpSubnetPrefix = '192.168.2.0/24'
+
+param existingVnetResourceId = ''
+param existingAgentSubnetResourceId = ''
+param existingPeSubnetResourceId = ''
+param existingMcpSubnetResourceId = ''
+param existingAiSearchResourceId = ''
+param existingAzureStorageAccountResourceId = ''
+param existingAzureCosmosDBAccountResourceId = ''
+param deployAiSearch = true
+```
+
+If you use existing subnets, specify their full ARM IDs so the template references them without overwriting existing NSGs, route tables, or delegations.
+
+### Step 5: Handle AI Search regional capacity when necessary
+
+First try the primary region. If the deployment returns `InsufficientResourcesAvailable` for Azure AI Search, create a Standard Search service in another supported region and use its resource ID:
+
+```bash
+export SEARCH_LOCATION="westus3"
+export SEARCH_NAME="<globally-unique-search-name>"
+
+az search service create \
+  --name "$SEARCH_NAME" \
+  --resource-group "$RESOURCE_GROUP" \
+  --location "$SEARCH_LOCATION" \
+  --sku standard \
+  --partition-count 1 \
+  --replica-count 1
+
+az search service show \
+  --name "$SEARCH_NAME" \
+  --resource-group "$RESOURCE_GROUP" \
+  --query id -o tsv
+```
+
+Put the returned ID in `existingAiSearchResourceId` and keep `deployAiSearch = true`. The Foundry account and VNet still remain in the primary region; only Search is in the alternate region.
+
+### Step 6: Validate before deployment
+
+```bash
+az bicep build --file main.bicep
+
+az deployment group what-if \
+  --name "$DEPLOYMENT_NAME" \
+  --resource-group "$RESOURCE_GROUP" \
+  --template-file main.bicep \
+  --parameters "$PARAMETER_FILE"
+```
+
+Review the `what-if` output for unexpected deletes, existing-subnet modifications, policy denials, invalid regions, and naming conflicts. Resolve those issues before continuing.
+
+### Step 7: Deploy the template
+
+```bash
+az deployment group create \
+  --name "$DEPLOYMENT_NAME" \
+  --resource-group "$RESOURCE_GROUP" \
+  --template-file main.bicep \
+  --parameters "$PARAMETER_FILE"
+```
+
+Check the final state and inspect failed operations if necessary:
+
+```bash
+az deployment group show \
+  --name "$DEPLOYMENT_NAME" \
+  --resource-group "$RESOURCE_GROUP" \
+  --query 'properties.{state:provisioningState,error:error}'
+
+az deployment operation group list \
+  --name "$DEPLOYMENT_NAME" \
+  --resource-group "$RESOURCE_GROUP" \
+  --query "[?properties.provisioningState=='Failed'].{resource:properties.targetResource.resourceName,error:properties.statusMessage.error}" \
+  -o jsonc
+```
+
+The deployment can take a long time while capability hosts and private endpoints are provisioned. Do not start a second deployment while the first is still running.
+
+### Step 8: Discover the generated resource names
+
+The template appends a deterministic four-character suffix to account and project names. Discover the generated values instead of guessing them:
+
+```bash
+export ACCOUNT_ID=$(az cognitiveservices account list \
+  --resource-group "$RESOURCE_GROUP" \
+  --query "[?kind=='AIServices'] | [0].id" -o tsv)
+export ACCOUNT_NAME="${ACCOUNT_ID##*/}"
+
+export PROJECT_ID=$(az rest --method get \
+  --url "${ACCOUNT_ID}/projects?api-version=2025-04-01-preview" \
+  --query 'value[0].id' -o tsv)
+export PROJECT_NAME="${PROJECT_ID##*/}"
+export PROJECT_ENDPOINT="https://${ACCOUNT_NAME}.services.ai.azure.com/api/projects/${PROJECT_NAME}"
+
+export STORAGE_NAME=$(az storage account list -g "$RESOURCE_GROUP" --query '[0].name' -o tsv)
+export COSMOS_NAME=$(az cosmosdb list -g "$RESOURCE_GROUP" --query '[0].name' -o tsv)
+export SEARCH_NAME=$(az search service list -g "$RESOURCE_GROUP" --query '[0].name' -o tsv)
+
+printf 'Account:  %s\nProject:  %s\nEndpoint: %s\nStorage:  %s\nCosmos:   %s\nSearch:   %s\n' \
+  "$ACCOUNT_NAME" "$PROJECT_NAME" "$PROJECT_ENDPOINT" "$STORAGE_NAME" "$COSMOS_NAME" "$SEARCH_NAME"
+```
+
+If Search is in another resource group, set `SEARCH_NAME` to that service name manually for the remaining checks.
+
+### Step 9: Verify networking and security
+
+```bash
+# Confirm the deployment completed.
+az deployment group show -g "$RESOURCE_GROUP" -n "$DEPLOYMENT_NAME" \
+  --query properties.provisioningState -o tsv
+
+# Confirm all expected private endpoints exist and are approved.
+az network private-endpoint list -g "$RESOURCE_GROUP" \
+  --query '[].{name:name,state:privateLinkServiceConnections[0].privateLinkServiceConnectionState.status,subnet:subnet.id}' \
+  -o table
+
+# Confirm the Foundry account is private.
+az cognitiveservices account show -g "$RESOURCE_GROUP" -n "$ACCOUNT_NAME" \
+  --query 'properties.{publicNetworkAccess:publicNetworkAccess,defaultAction:networkAcls.defaultAction}' \
+  -o table
+
+# Confirm agent subnet delegation.
+az network vnet subnet show -g "$RESOURCE_GROUP" --vnet-name agent-vnet --name agent-subnet \
+  --query '{prefix:addressPrefix,delegations:delegations[].serviceName}' -o jsonc
+```
+
+Run the DNS checks from a VM, VPN-connected workstation, ExpressRoute-connected network, or Bastion jump box that can use the VNet's private DNS links:
+
+```bash
+nslookup "${ACCOUNT_NAME}.services.ai.azure.com"
+nslookup "${STORAGE_NAME}.blob.core.windows.net"
+nslookup "${COSMOS_NAME}.documents.azure.com"
+nslookup "${SEARCH_NAME}.search.windows.net"
+```
+
+Each service should resolve through its `privatelink` name to a private IP address. The Foundry portal and project endpoint are not reachable from a normal internet connection while public network access is disabled.
+
+### Step 10: Deploy and test a private MCP server
+
+Continue with [MCP server deployment](#mcp-server-deployment), then run the test in [Testing agents with private resources](#testing-agents-with-private-resources).
+
+### Recovery: project connection deployment hangs
+
+In one production-like deployment, the project connection resources were created within seconds but ARM continued polling their `PUT` operations for about an hour. That blocked the role assignments and project capability host.
+
+Before using the recovery procedure, confirm that the deployment has failed or been cancelled and that all three project connections exist:
+
+```bash
+az rest --method get \
+  --url "${PROJECT_ID}/connections?api-version=2025-04-01-preview" \
+  --query 'value[].{name:name,state:properties.provisioningState}' -o table
+```
+
+If Storage, Cosmos DB, and Search connections are present, complete the pre-capability-host RBAC assignments and create the project capability host manually:
+
+```bash
+export PROJECT_PRINCIPAL_ID=$(az rest --method get \
+  --url "${PROJECT_ID}?api-version=2025-04-01-preview" \
+  --query identity.principalId -o tsv)
+export STORAGE_ID=$(az storage account show -g "$RESOURCE_GROUP" -n "$STORAGE_NAME" --query id -o tsv)
+export COSMOS_ID=$(az cosmosdb show -g "$RESOURCE_GROUP" -n "$COSMOS_NAME" --query id -o tsv)
+export SEARCH_ID=$(az search service list \
+  --query "[?name=='${SEARCH_NAME}'] | [0].id" -o tsv)
+
+az role assignment create --assignee-object-id "$PROJECT_PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
+  --role "Storage Blob Data Contributor" --scope "$STORAGE_ID"
+az role assignment create --assignee-object-id "$PROJECT_PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
+  --role "Cosmos DB Operator" --scope "$COSMOS_ID"
+az role assignment create --assignee-object-id "$PROJECT_PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
+  --role "Search Index Data Contributor" --scope "$SEARCH_ID"
+az role assignment create --assignee-object-id "$PROJECT_PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
+  --role "Search Service Contributor" --scope "$SEARCH_ID"
+
+az rest --method put \
+  --url "${PROJECT_ID}/capabilityHosts/caphostproj?api-version=2025-04-01-preview" \
+  --body "{
+    \"properties\": {
+      \"capabilityHostKind\": \"Agents\",
+      \"storageConnections\": [\"${STORAGE_NAME}\"],
+      \"threadStorageConnections\": [\"${COSMOS_NAME}\"],
+      \"vectorStoreConnections\": [\"${SEARCH_NAME}\"]
+    }
+  }"
+```
+
+The post-capability-host assignments are also required. Format the project's internal workspace ID, add the constrained Storage Blob Data Owner assignment, and add the Cosmos DB SQL data-plane role:
+
+```bash
+export RAW_WORKSPACE_ID=$(az rest --method get \
+  --url "${PROJECT_ID}?api-version=2025-04-01-preview" \
+  --query properties.internalId -o tsv)
+export WORKSPACE_ID="${RAW_WORKSPACE_ID:0:8}-${RAW_WORKSPACE_ID:8:4}-${RAW_WORKSPACE_ID:12:4}-${RAW_WORKSPACE_ID:16:4}-${RAW_WORKSPACE_ID:20:12}"
+
+export STORAGE_CONDITION="((!(ActionMatches{'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/read'}) AND !(ActionMatches{'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/filter/action'}) AND !(ActionMatches{'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/write'})) OR (@Resource[Microsoft.Storage/storageAccounts/blobServices/containers:name] StringStartsWithIgnoreCase '${WORKSPACE_ID}' AND @Resource[Microsoft.Storage/storageAccounts/blobServices/containers:name] StringLikeIgnoreCase '*-azureml-agent'))"
+
+az role assignment create --assignee-object-id "$PROJECT_PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
+  --role "Storage Blob Data Owner" --scope "$STORAGE_ID" \
+  --condition "$STORAGE_CONDITION" --condition-version 2.0
+
+az cosmosdb sql role assignment create \
+  --account-name "$COSMOS_NAME" \
+  --resource-group "$RESOURCE_GROUP" \
+  --scope "/" \
+  --principal-id "$PROJECT_PRINCIPAL_ID" \
+  --role-definition-id "00000000-0000-0000-0000-000000000002"
+```
+
+List the assignments and verify the capability host before testing:
+
+```bash
+az role assignment list --assignee "$PROJECT_PRINCIPAL_ID" --all -o table
+az rest --method get \
+  --url "${PROJECT_ID}/capabilityHosts/caphostproj?api-version=2025-04-01-preview" \
+  --query '{name:name,state:properties.provisioningState}' -o jsonc
 ```
 
 ### Cleanup
 
-To delete all resources created by this template:
+Delete capability hosts before deleting or purging the Foundry account. Otherwise, the service association can keep the delegated subnet locked.
 
 ```bash
-az group delete --name <your-resource-group> --yes --no-wait
+# Delete the project capability host.
+az rest --method delete \
+  --url "${PROJECT_ID}/capabilityHosts/caphostproj?api-version=2025-04-01-preview"
+
+# Delete any account-level capability hosts returned by the service.
+for capability_host_id in $(az rest --method get \
+  --url "${ACCOUNT_ID}/capabilityHosts?api-version=2025-04-01-preview" \
+  --query 'value[].id' -o tsv); do
+  az rest --method delete --url "${capability_host_id}?api-version=2025-04-01-preview"
+done
+
+# Delete the MCP application before its environment and network resources.
+az containerapp delete -g "$RESOURCE_GROUP" -n mcp-http-server --yes 2>/dev/null || true
+az containerapp env delete -g "$RESOURCE_GROUP" -n mcp-env --yes 2>/dev/null || true
+
+# Preserve these values for the purge command, then delete the resource group.
+export ACCOUNT_TO_PURGE="$ACCOUNT_NAME"
+export ACCOUNT_LOCATION="$LOCATION"
+az group delete --name "$RESOURCE_GROUP" --yes
+
+# Purge the soft-deleted Foundry account before reusing its name or subnet.
+az cognitiveservices account purge \
+  --resource-group "$RESOURCE_GROUP" \
+  --name "$ACCOUNT_TO_PURGE" \
+  --location "$ACCOUNT_LOCATION"
 ```
 
-> **Important**: If you need to reuse the same subnet, follow the [Account Deletion Prerequisites and Cleanup Guidance](#account-deletion-prerequisites-and-cleanup-guidance) to properly purge the account and wait for the capability host to fully unlink (~20 minutes).
+Allow up to approximately 20 minutes for capability-host resources and subnet service associations to unlink. If a retry fails with `Subnet already in use`, wait for unlinking to finish or deploy with a new VNet and subnet.
 
-> **💡 Tip**: For VNet-injection deployments, use the [cleanup tool](../deployment-tools/cleanup/README.md) it handles the required deletion order (project caphost → account caphost → purge → SAL wait) automatically.
+For automated teardown, the repository cleanup tool described in [deployment-tools/cleanup](../deployment-tools/cleanup/README.md) performs the required project capability host, account capability host, purge, and service-association-link sequence.
 
 ---
 
@@ -616,35 +904,164 @@ If the Foundry resource has **public network access disabled** (default), you ne
 
 ### Option 2: SDK Testing
 
-See [tests/TESTING-GUIDE.md](tests/TESTING-GUIDE.md) for detailed SDK testing instructions.
+Run this test from a VNet-connected client after completing [MCP server deployment](#mcp-server-deployment). The signed-in identity, or the VM's managed identity, needs **Azure AI Developer** and **Cognitive Services User** on the Foundry account.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install --upgrade azure-ai-projects azure-identity openai
+
+export PROJECT_ENDPOINT="https://${ACCOUNT_NAME}.services.ai.azure.com/api/projects/${PROJECT_NAME}"
+export MODEL_NAME="gpt-4o-mini"
+export MCP_SERVER_PRIVATE="https://${MCP_FQDN}/noauth/mcp"
+
+python3 tests/test_mcp_tools_agents_v2.py --test private --retry 3
+```
+
+A successful run reports both `connectivity: PASSED` and `agent_private: PASSED`, followed by `ALL TESTS PASSED`. This validates the direct MCP session flow and an agent invocation through the private MCP endpoint. The test uses `DefaultAzureCredential`; do not put credentials in the README or source files.
+
+See [tests/TESTING-GUIDE.md](tests/TESTING-GUIDE.md) for AI Search, OpenAPI, Azure Functions, A2A, and Fabric Data Agent testing.
 
 ---
 
 ## MCP Server Deployment
 
-To deploy MCP servers on the private VNet:
+The following steps deploy the same prebuilt Streamable HTTP MCP server used by the repository tests. The Container App has external ingress within an **internal-only** Container Apps environment, so its FQDN is reachable from the VNet but not from the public internet.
+
+### 1. Create a registry and pull identity
+
+The template can create a private Premium ACR for production images. For this reproducible sample, create a separate Basic registry and import the public test image through the ACR service. Choose a globally unique registry name.
 
 ```bash
-# Create Container Apps environment on mcp-subnet
-az containerapp env create \
-  --resource-group "rg-hybrid-agent-test" \
-  --name "mcp-env" \
-  --location "westus2" \
-  --infrastructure-subnet-resource-id "<mcp-subnet-resource-id>" \
-  --internal-only true
+export MCP_ACR_NAME="<globally-unique-acr-name>"
+export MCP_IDENTITY_NAME="mcp-identity"
 
-# Deploy MCP server
-az containerapp create \
-  --resource-group "rg-hybrid-agent-test" \
-  --name "my-mcp-server" \
-  --environment "mcp-env" \
-  --image "<your-mcp-image>" \
-  --target-port 8080 \
-  --ingress external \
-  --min-replicas 1
+az acr create -g "$RESOURCE_GROUP" -n "$MCP_ACR_NAME" --sku Basic -l "$LOCATION"
+az acr import -n "$MCP_ACR_NAME" \
+  --source retrievaltestacr.azurecr.io/multi-auth-mcp/api-multi-auth-mcp-env:latest \
+  --image multi-auth-mcp:latest
+
+az identity create -g "$RESOURCE_GROUP" -n "$MCP_IDENTITY_NAME" -l "$LOCATION"
+export MCP_IDENTITY_ID=$(az identity show -g "$RESOURCE_GROUP" -n "$MCP_IDENTITY_NAME" --query id -o tsv)
+export MCP_IDENTITY_PRINCIPAL=$(az identity show -g "$RESOURCE_GROUP" -n "$MCP_IDENTITY_NAME" --query principalId -o tsv)
+export MCP_ACR_ID=$(az acr show -g "$RESOURCE_GROUP" -n "$MCP_ACR_NAME" --query id -o tsv)
+
+az role assignment create \
+  --assignee-object-id "$MCP_IDENTITY_PRINCIPAL" \
+  --assignee-principal-type ServicePrincipal \
+  --role AcrPull \
+  --scope "$MCP_ACR_ID"
 ```
 
-Then configure private DNS zone for Container Apps (see TESTING-GUIDE.md Step 6.3).
+### 2. Create an internal Container Apps environment
+
+```bash
+export MCP_SUBNET_ID=$(az network vnet subnet show \
+  -g "$RESOURCE_GROUP" --vnet-name agent-vnet -n mcp-subnet --query id -o tsv)
+
+az containerapp env create \
+  --resource-group "$RESOURCE_GROUP" \
+  --name mcp-env \
+  --location "$LOCATION" \
+  --infrastructure-subnet-resource-id "$MCP_SUBNET_ID" \
+  --internal-only true
+```
+
+If this returns `ManagedEnvironmentCapacityHeavyUsageError`, do not remove network isolation. Follow [Container Apps regional capacity fallback](#container-apps-regional-capacity-fallback) to use an internal environment in a peered VNet in another region.
+
+### 3. Deploy the MCP container app
+
+```bash
+az containerapp create \
+  --resource-group "$RESOURCE_GROUP" \
+  --name mcp-http-server \
+  --environment mcp-env \
+  --image "${MCP_ACR_NAME}.azurecr.io/multi-auth-mcp:latest" \
+  --target-port 8080 \
+  --ingress external \
+  --min-replicas 1 \
+  --user-assigned "$MCP_IDENTITY_ID" \
+  --registry-server "${MCP_ACR_NAME}.azurecr.io" \
+  --registry-identity "$MCP_IDENTITY_ID"
+```
+
+### 4. Configure private DNS
+
+```bash
+export MCP_DOMAIN=$(az containerapp env show -g "$RESOURCE_GROUP" -n mcp-env --query properties.defaultDomain -o tsv)
+export MCP_STATIC_IP=$(az containerapp env show -g "$RESOURCE_GROUP" -n mcp-env --query properties.staticIp -o tsv)
+export AGENT_VNET_ID=$(az network vnet show -g "$RESOURCE_GROUP" -n agent-vnet --query id -o tsv)
+
+az network private-dns zone create -g "$RESOURCE_GROUP" -n "$MCP_DOMAIN"
+az network private-dns link vnet create \
+  -g "$RESOURCE_GROUP" -z "$MCP_DOMAIN" -n mcp-environment-link \
+  -v "$AGENT_VNET_ID" --registration-enabled false
+az network private-dns record-set a add-record \
+  -g "$RESOURCE_GROUP" -z "$MCP_DOMAIN" -n "*" -a "$MCP_STATIC_IP"
+
+export MCP_FQDN=$(az containerapp show -g "$RESOURCE_GROUP" -n mcp-http-server \
+  --query properties.configuration.ingress.fqdn -o tsv)
+export MCP_SERVER_PRIVATE="https://${MCP_FQDN}/noauth/mcp"
+echo "$MCP_SERVER_PRIVATE"
+```
+
+From a VNet-connected client, `nslookup "$MCP_FQDN"` must return `MCP_STATIC_IP`.
+
+### Container Apps regional capacity fallback
+
+An internal Container Apps environment must be in the same region as its infrastructure subnet. If the primary region has no capacity, create a delegated subnet in an alternate-region VNet and peer it with the agent VNet:
+
+```bash
+export MCP_LOCATION="westus3"
+export MCP_VNET_NAME="mcp-vnet"
+
+az network vnet create -g "$RESOURCE_GROUP" -n "$MCP_VNET_NAME" -l "$MCP_LOCATION" \
+  --address-prefixes 10.100.0.0/16 \
+  --subnet-name aca-subnet \
+  --subnet-prefixes 10.100.0.0/23
+az network vnet subnet update -g "$RESOURCE_GROUP" --vnet-name "$MCP_VNET_NAME" -n aca-subnet \
+  --delegations Microsoft.App/environments
+
+export AGENT_VNET_ID=$(az network vnet show -g "$RESOURCE_GROUP" -n agent-vnet --query id -o tsv)
+export MCP_VNET_ID=$(az network vnet show -g "$RESOURCE_GROUP" -n "$MCP_VNET_NAME" --query id -o tsv)
+
+az network vnet peering create -g "$RESOURCE_GROUP" -n agent-to-mcp \
+  --vnet-name agent-vnet --remote-vnet "$MCP_VNET_ID" \
+  --allow-vnet-access --allow-forwarded-traffic
+az network vnet peering create -g "$RESOURCE_GROUP" -n mcp-to-agent \
+  --vnet-name "$MCP_VNET_NAME" --remote-vnet "$AGENT_VNET_ID" \
+  --allow-vnet-access --allow-forwarded-traffic
+
+export MCP_SUBNET_ID=$(az network vnet subnet show -g "$RESOURCE_GROUP" \
+  --vnet-name "$MCP_VNET_NAME" -n aca-subnet --query id -o tsv)
+
+az containerapp env create -g "$RESOURCE_GROUP" -n mcp-env -l "$MCP_LOCATION" \
+  --infrastructure-subnet-resource-id "$MCP_SUBNET_ID" --internal-only true
+
+az containerapp create -g "$RESOURCE_GROUP" -n mcp-http-server --environment mcp-env \
+  --image "${MCP_ACR_NAME}.azurecr.io/multi-auth-mcp:latest" \
+  --target-port 8080 --ingress external --min-replicas 1 \
+  --user-assigned "$MCP_IDENTITY_ID" \
+  --registry-server "${MCP_ACR_NAME}.azurecr.io" \
+  --registry-identity "$MCP_IDENTITY_ID"
+```
+
+Create the environment private DNS zone, link it to **both** VNets, and add the wildcard record:
+
+```bash
+export MCP_DOMAIN=$(az containerapp env show -g "$RESOURCE_GROUP" -n mcp-env --query properties.defaultDomain -o tsv)
+export MCP_STATIC_IP=$(az containerapp env show -g "$RESOURCE_GROUP" -n mcp-env --query properties.staticIp -o tsv)
+
+az network private-dns zone create -g "$RESOURCE_GROUP" -n "$MCP_DOMAIN"
+az network private-dns link vnet create -g "$RESOURCE_GROUP" -z "$MCP_DOMAIN" \
+  -n mcp-vnet-link -v "$MCP_VNET_ID" --registration-enabled false
+az network private-dns link vnet create -g "$RESOURCE_GROUP" -z "$MCP_DOMAIN" \
+  -n agent-vnet-link -v "$AGENT_VNET_ID" --registration-enabled false
+az network private-dns record-set a add-record \
+  -g "$RESOURCE_GROUP" -z "$MCP_DOMAIN" -n "*" -a "$MCP_STATIC_IP"
+```
+
+This preserves private MCP connectivity across global VNet peering without exposing the MCP endpoint to the internet.
 
   - **Azure Monitor (Application Insights)**
     - Log Analytics Reader (`73c42c96-874c-492b-b04d-ab87d138a893`) — read the agent trace/telemetry data
