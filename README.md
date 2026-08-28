@@ -1,5 +1,5 @@
 ---
-description: This set of templates demonstrates how to set up Foundry Agent Service with virtual network isolation, private network links, and tools behind VNet.
+description: Template 19 demonstrates how to set up Foundry Agent Service with virtual network isolation, private network links, and tools behind a VNet.
 page_type: sample
 products:
 - azure
@@ -10,7 +10,7 @@ languages:
 - json
 ---
 
-# Microsoft Foundry: Standard Agent Setup with E2E Network Isolation with Tools behind VNET
+# Template 19: Microsoft Foundry Standard Agent with End-to-End Network Isolation and Tools behind a VNet
 
 > **Manual deployment:** This README contains an end-to-end Azure CLI walkthrough. GitHub Copilot is not required. The commands are written for Bash and can be run from Azure Cloud Shell or a local Bash terminal with Azure CLI installed.
 
@@ -38,32 +38,16 @@ Use this template when you need:
 - **Tools behind VNet** — MCP servers, OpenAPI tools, Azure Functions, or A2A agents deployed on the private VNet
 - **System Assigned Managed Identity** — Simplified identity management with platform-managed credentials
 
-### Template Decision Guide
-
-Use the table below to choose the right infrastructure template for your scenario:
-
-| Template | Agent Type | Networking | Identity | Key Use Case |
-|----------|-----------|------------|----------|-------------|
-| [**15**](../15-private-network-standard-agent-setup/) | Standard (BYO resources) | BYO VNet + Private Endpoints | System Assigned MI | E2E network isolation with full agent capabilities |
-| [**19** (this template)](../19-private-network-agent-tools/) | Standard (BYO resources) | BYO VNet + Private Endpoints | System Assigned MI | Same as 15 **plus** tools behind VNet (MCP, OpenAPI, Functions, A2A) |
-| [**17**](../17-private-network-standard-user-assigned-identity-agent-setup/) | Standard (BYO resources) | BYO VNet + Private Endpoints | **User Assigned MI** | Same as 15 but with user-managed identity |
-| [**16**](../16-private-network-standard-agent-apim-setup-preview/) | Standard (BYO resources) | BYO VNet + Private Endpoints | System Assigned MI | Same as 15 **plus** private APIM integration (preview) |
-| [**18**](../18-managed-virtual-network-preview/) | Standard (BYO resources) | **Managed VNet** (Microsoft-managed) | System Assigned MI | Network isolation without managing your own VNet (preview) |
-| [**15a**](../15a-private-network-evaluation-only-setup/) | Evaluation only | BYO VNet + Private Endpoints | System Assigned MI | Minimal setup for evaluation — no Cosmos DB, AI Search, or capability host |
-| [**11**](../11-private-network-basic-vnet/) | **Basic** (platform-managed) | BYO VNet injection | System Assigned MI | Basic agents with VNet isolation — no BYO resources needed |
-| [**41**](../41-standard-agent-setup/) | Standard (BYO resources) | **Public** (no VNet) | System Assigned MI | Standard agents without network isolation |
-| [**40**](../40-basic-agent-setup/) | **Basic** (platform-managed) | **Public** (no VNet) | System Assigned MI | Simplest setup — no BYO resources, no private networking |
-
 ### Key Features
 
-| Feature | This Template (19) — Private (default) | This Template (19) — Public | Fully Private (15) |
-|---------|----------------------------------------|-----------------------------|-----------------------|
-| AI Services public access | ❌ Disabled | ✅ Enabled | ❌ Disabled |
-| Portal access | Via VPN/ExpressRoute/Bastion | ✅ Works directly | Via VPN/ExpressRoute/Bastion |
-| Backend resources | 🔒 Private | 🔒 Private | 🔒 Private |
-| Data Proxy | ✅ Configured | ✅ Configured | ✅ Configured |
-| Tools behind VNet (MCP, OpenAPI, Functions, A2A) | ✅ Supported | ✅ Supported | ❌ Not supported |
-| Secure connection required | ✅ Yes | ❌ No | ✅ Yes |
+| Feature | Private mode (default) | Public mode |
+|---------|------------------------|-------------|
+| AI Services public access | ❌ Disabled | ✅ Enabled |
+| Portal access | Via VPN/ExpressRoute/Bastion | ✅ Works directly |
+| Backend resources | 🔒 Private | 🔒 Private |
+| Data Proxy | ✅ Configured | ✅ Configured |
+| Tools behind VNet (MCP, OpenAPI, Functions, A2A) | ✅ Supported | ✅ Supported |
+| Secure connection required | ✅ Yes | ❌ No |
 
 ---
 
@@ -105,8 +89,6 @@ For a repeatable deployment that can be reviewed with `what-if`, follow [Manual 
     * If no parameters are passed in, this template creates an Microsoft Foundry resource, Foundry project, Azure Cosmos DB for NoSQL, Azure AI Search, and Azure Storage account
 1. Azure CLI installed and configured on your local workstation or deployment pipeline server
 
-> **💡 Recommended**: Run the [preflight check](../deployment-tools/preflight/README.md) before deploying to catch common misconfigurations (provider registration, subnet conflicts, soft-deleted accounts) before they surface as cryptic ARM errors mid-deploy.
-
 ---
 
 ## Pre-Deployment Steps
@@ -131,7 +113,7 @@ For a repeatable deployment that can be reviewed with `what-if`, follow [Manual 
 1. The delegated agent subnet must be exclusively used by a single Foundry account. It cannot be shared across accounts.
 2. The Foundry resource and the virtual network must be in the same Azure region. BYO resources (Storage, Cosmos DB, AI Search) may be in different regions.
 3. For the virtual network IP range, you may use any Private Class A, B or C IP range. Private Class A IP address ranges (10.x.x.x) are only supported in the following regions: **Australia East, Brazil South, Canada East, East US, East US 2, France Central, Germany West Central, Italy North, Japan East, South Africa North, South Central US, South India, Spain Central, Sweden Central, UAE North, UK South, West US, West US 3.** Use Class B (172.16.x.x) or C (192.168.x.x) ranges for other regions. You may not use any other IP range that overlaps to the list above or uses public IP ranges.
-4. There is no upgrade path from BYO VNet (this template) to Managed Virtual Network (template 18). A Foundry resource redeployment is required.
+4. Changing from this template's BYO VNet networking model to a managed networking model requires redeploying the Foundry resource.
 5. All projects within the same Foundry account share model deployments. Per-project model isolation is not supported.
 6. Cosmos DB is deployed as single-region. Multi-region replication must be configured manually post-deployment.
 
@@ -280,7 +262,7 @@ To use an existing Cosmos DB for NoSQL resource, set `existingAzureCosmosDBAccou
 To use an existing Azure AI Search resource, set `existingAiSearchResourceId` to the full ARM ID of the target search service.
  - `param existingAiSearchResourceId = '/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Search/searchServices/{searchServiceName}'`
 
-> **AI Search → AI Services connectivity**: This template configures AI Services with `networkAcls.bypass: AzureServices`, which allows Azure AI Search to reach AI Services through the trusted-services bypass. This works for most scenarios. If your security policy requires removing the bypass (setting it to `None`), deploy [Shared Private Links](../deployment-tools/networking/README.md) from AI Search to AI Services instead — this creates a private endpoint from AI Search's managed infrastructure directly into AI Services via Private Link.
+> **AI Search → AI Services connectivity**: This template configures AI Services with `networkAcls.bypass: AzureServices`, which allows Azure AI Search to reach AI Services through the trusted-services bypass. This works for most scenarios. If your security policy requires removing the bypass (setting it to `None`), configure an Azure AI Search shared private link to AI Services so Search can connect through Private Link.
 
 
 4. **Use an existing Azure Storage account**
@@ -660,8 +642,6 @@ az cognitiveservices account purge \
 ```
 
 Allow up to approximately 20 minutes for capability-host resources and subnet service associations to unlink. If a retry fails with `Subnet already in use`, wait for unlinking to finish or deploy with a new VNet and subnet.
-
-For automated teardown, the repository cleanup tool described in [deployment-tools/cleanup](../deployment-tools/cleanup/README.md) performs the required project capability host, account capability host, purge, and service-association-link sequence.
 
 ---
 
